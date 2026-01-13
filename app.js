@@ -542,25 +542,33 @@ app.use('/w', widgetsLoader);
 // === ADD THIS CODE AFTER widgetsLoader routes ===
 // LiveKit Routes
 try {
-  // Get db connection - it might not be ready immediately
   const db = mongoose.connection.db;
   
   if (!db) {
     console.warn('⚠️ MongoDB connection not ready yet, LiveKit routes will initialize without db');
   }
   
+  // 1. Global LiveKit API routes
   const livekitSyncRouter = require('./routes/livekit/sync-agent')(db);
   const livekitFeaturesRouter = require('./routes/livekit/features')(db);
   const livekitCallsRouter = require('./routes/livekit/calls')(db);
+  const livekitTokenRouter = require('./routes/livekit/token')(db);
   
-  // Create the router but don't mount it yet
+  // 2. Project-specific call features route
   const projectCallFeaturesRouter = require('./routes/project-call-features')(db);
-
+  
+  // Mount LiveKit routes under /api/livekit
   app.use('/api/livekit', livekitSyncRouter);
   app.use('/api/livekit', livekitFeaturesRouter);
-  app.use('/api/livekit/calls', livekitCallsRouter);
+  app.use('/api/livekit', livekitCallsRouter);
+  app.use('/api/livekit', livekitTokenRouter);
   
-  console.log('✅ LiveKit routes registered (including calls)');
+  // Mount project call features under project routes
+  // This goes with other project routes like /:projectid/widgets, /:projectid/requests, etc.
+  app.use('/:projectid/call-features', projectCallFeaturesRouter);
+  
+  console.log('✅ LiveKit routes registered (sync, features, calls, token)');
+  console.log('✅ Project call features route registered');
   
 } catch (error) {
   console.error('❌ Error registering LiveKit routes:', error.message);
